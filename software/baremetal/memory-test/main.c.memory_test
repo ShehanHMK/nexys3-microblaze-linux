@@ -1,0 +1,243 @@
+#include "xil_types.h"
+#include "xil_printf.h"
+#include "xil_cache.h"
+
+#define RAM_BASE    0xA1000000U
+#define RAM_SIZE    0x01000000U
+#define RAM_WORDS   (RAM_SIZE / sizeof(u32))
+
+static volatile u32 * const ram = (volatile u32*)RAM_BASE;
+
+static int report_error(u32 addr,
+                        u32 expected,
+                        u32 actual)
+{
+    xil_printf("\r\nRAM TEST FAILED\r\n");
+    xil_printf("Address  : 0x%08x\r\n", addr);
+    xil_printf("Expected : 0x%08x\r\n", expected);
+    xil_printf("Actual   : 0x%08x\r\n", actual);
+
+    return -1;
+}
+
+
+static int test_single_word(void)
+{
+    const u32 patterns[] = {
+        0x00000000U,
+        0xFFFFFFFFU,
+        0xAAAAAAAAU,
+        0x55555555U,
+        0x12345678U,
+        0x87654321U
+    };
+
+    unsigned int i;
+    u32 actual;
+
+    xil_printf("Testing single-word access...\r\n");
+
+    for (i = 0;
+         i < sizeof(patterns) / sizeof(patterns[0]);
+         i++) {
+
+        ram[0] = patterns[i];
+        actual = ram[0];
+
+        if (actual != patterns[i]) {
+            return report_error(
+                RAM_BASE,
+                patterns[i],
+                actual
+            );
+        }
+    }
+
+    xil_printf("PASS\r\n");
+    return 0;
+}
+
+
+static int test_data_bus(void)
+{
+    unsigned int i;
+    u32 pattern;
+    u32 actual;
+
+    xil_printf("Testing data bus...\r\n");
+
+    /* Walking one */
+    for (i = 0; i < 32; i++) {
+        pattern = 1U << i;
+
+        ram[0] = pattern;
+        actual = ram[0];
+
+        if (actual != pattern) {
+            return report_error(
+                RAM_BASE, pattern, actual
+            );
+        }
+    }
+
+    /* Walking zero */
+    for (i = 0; i < 32; i++) {
+        pattern = ~(1U << i);
+
+        ram[0] = pattern;
+        actual = ram[0];
+
+        if (actual != pattern) {
+            return report_error(
+                RAM_BASE, pattern, actual
+            );
+        }
+    }
+
+    xil_printf("PASS\r\n");
+    return 0;
+}
+
+
+
+static int test_byte_access(void)
+{
+    volatile u8 *bytes = (volatile u8 *)RAM_BASE;
+
+    unsigned int i;
+    unsigned int j;
+    u8 expected;
+    u8 actual;
+
+    xil_printf("Testing byte enables...\r\n");
+
+    for (i = 0; i < 4; i++) {
+
+        ram[0] = 0;
+
+        bytes[i] = 0xA5;
+
+        for (j = 0; j < 4; j++) {
+
+            expected = (i == j) ? 0xA5 : 0x00;
+            actual = bytes[j];
+
+            if (actual != expected) {
+                return report_error(
+                    RAM_BASE + j,
+                    expected,
+                    actual
+                );
+            }
+        }
+    }
+
+    xil_printf("PASS\r\n");
+    return 0;
+}
+
+
+static int test_full_memory(u32 seed, int cached)
+{
+    u32 i;
+    u32 expected;
+    u32 actual;
+
+    xil_printf("Writing 16 MiB RAM...\r\n");
+
+    for (i = 0; i < RAM_WORDS; i++) {
+        ram[i] = i ^ seed;
+    }
+
+    /*
+     * Force dirty cache data into RAM, then ensure
+     * verification reads are not satisfied by old
+     * cached copies.
+     */
+    if (cached) {
+        Xil_DCacheFlushRange(RAM_BASE, RAM_SIZE);
+        Xil_DCacheInvalidateRange(RAM_BASE, RAM_SIZE);
+    }
+
+    xil_printf("Verifying 16 MiB RAM...\r\n");
+
+    for (i = 0; i < RAM_WORDS; i++) {
+
+        expected = i ^ seed;
+        actual = ram[i];
+
+        if (actual != expected) {
+            return report_error(
+                RAM_BASE + i * sizeof(u32),
+                expected,
+                actual
+            );
+        }
+    }
+
+    xil_printf("PASS\r\n");
+    return 0;
+}
+
+
+
+
+int main(void)
+{
+    Xil_ICacheDisable();
+    Xil_DCacheDisable();
+
+    xil_printf("\r\n");
+    xil_printf("============================\r\n");
+    xil_printf("Nexys 3 CellularRAM Test\r\n");
+    xil_printf("============================\r\n");
+
+    xil_printf("RAM base : 0x%08x\r\n", RAM_BASE);
+    xil_printf("RAM size : 0x%08x\r\n", RAM_SIZE);
+
+    if (test_single_word() != 0)
+        goto failed;
+//
+    if (test_data_bus() != 0)
+        goto failed;
+//
+    if (test_byte_access() != 0)
+        goto failed;
+//
+    if (test_full_memory(0xA5A5A5A5U, 0) != 0)
+        goto failed;
+//
+    if (test_full_memory(0x5A5A5A5AU, 0) != 0)
+        goto failed;
+
+
+    Xil_ICacheEnable();
+    Xil_DCacheEnable();
+
+    xil_printf("Testing RAM with caches enabled\r\n");
+
+    if (test_full_memory(0x12345678U, 1) != 0)
+        goto failed;
+
+    if (test_full_memory(0x87654321U, 1) != 0)
+        goto failed;
+
+    xil_printf("CACHED RAM TEST PASSED\r\n");
+
+    xil_printf("\r\n");
+    xil_printf("ALL RAM TESTS PASSED\r\n");
+//
+    while (1) {
+    }
+//
+failed:
+
+    xil_printf("MEMORY VALIDATION FAILED\r\n");
+
+    while (1) {
+    }
+
+    return 0;
+}
+
+

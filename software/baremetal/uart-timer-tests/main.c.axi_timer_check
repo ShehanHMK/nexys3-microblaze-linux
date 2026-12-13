@@ -1,0 +1,190 @@
+#include "xparameters.h"
+#include "xil_types.h"
+#include "xil_printf.h"
+#include "xil_exception.h"
+#include "xstatus.h"
+#include "xintc.h"
+#include "xtmrctr.h"
+
+/* Hardware configuration */
+#define TIMER_DEVICE_ID  XPAR_AXI_TIMER_0_DEVICE_ID
+
+#define INTC_DEVICE_ID   XPAR_AXI_INTC_0_DEVICE_ID
+
+#define TIMER_INTR_ID \
+        XPAR_AXI_INTC_0_AXI_TIMER_0_INTERRUPT_INTR
+
+#define TIMER_CLOCK_HZ   XPAR_AXI_TIMER_0_CLOCK_FREQ_HZ
+
+#define TIMER_COUNTER    0U
+
+/* One-second timer period */
+#define TIMER_LOAD_VALUE (TIMER_CLOCK_HZ - 2U)
+
+/* Driver instances */
+static XIntc Intc;
+static XTmrCtr Timer;
+
+/* Shared interrupt counter */
+static volatile u32 timer_ticks = 0;
+
+
+/*
+ * Timer callback.
+ *
+ * Called by XTmrCtr_InterruptHandler().
+ */
+static void timer_callback(
+                void *callback_ref,
+                u8 timer_number)
+{
+    (void)callback_ref;
+
+    if (timer_number == TIMER_COUNTER) {
+
+        timer_ticks++;
+    }
+}
+
+
+/*
+ * Initialize AXI Timer and interrupt controller.
+ */
+static int timer_interrupt_init(void)
+{
+    int status;
+
+    /* Disable CPU interrupts during initialization */
+    microblaze_disable_interrupts();
+
+    /* Initialize AXI Timer */
+    status = XTmrCtr_Initialize(&Timer, TIMER_DEVICE_ID);
+
+    if (status != XST_SUCCESS)
+        return XST_FAILURE;
+
+    /* Verify timer hardware */
+    status = XTmrCtr_SelfTest(&Timer, TIMER_COUNTER);
+
+    if (status != XST_SUCCESS)
+        return XST_FAILURE;
+
+    XTmrCtr_Stop(&Timer, TIMER_COUNTER);
+
+    /* Register timer callback */
+    XTmrCtr_SetHandler(&Timer, timer_callback, &Timer);
+
+    /* Initialize AXI Interrupt Controller */
+    status = XIntc_Initialize(&Intc, INTC_DEVICE_ID);
+
+    if (status != XST_SUCCESS)
+        return XST_FAILURE;
+
+    /* Connect timer interrupt handler */
+    status = XIntc_Connect(
+        &Intc,
+        TIMER_INTR_ID,
+        (XInterruptHandler)XTmrCtr_InterruptHandler,
+        &Timer
+    );
+
+    if (status != XST_SUCCESS)
+        return XST_FAILURE;
+
+    /* Start interrupt controller */
+    status = XIntc_Start(&Intc, XIN_REAL_MODE);
+
+    if (status != XST_SUCCESS)
+        return XST_FAILURE;
+
+    /* Register MicroBlaze interrupt handler */
+    microblaze_register_handler(
+        (XInterruptHandler)XIntc_InterruptHandler,
+        &Intc
+    );
+
+    /* Configure timer */
+    XTmrCtr_SetOptions(
+        &Timer,
+        TIMER_COUNTER,
+        XTC_INT_MODE_OPTION |
+        XTC_AUTO_RELOAD_OPTION |
+        XTC_DOWN_COUNT_OPTION
+    );
+
+    XTmrCtr_SetResetValue(
+        &Timer,
+        TIMER_COUNTER,
+        TIMER_LOAD_VALUE
+    );
+
+    XTmrCtr_Reset(&Timer, TIMER_COUNTER);
+
+    /* Enable timer interrupt at AXI INTC */
+    XIntc_Enable(&Intc, TIMER_INTR_ID);
+
+    /* Enable only CPU interrupts */
+    microblaze_enable_interrupts();
+
+    return XST_SUCCESS;
+}
+
+
+
+
+#include "mb_interface.h"
+
+int main(void)
+{
+    u32 last_ticks = 0;
+    u32 current_ticks;
+
+    xil_printf("\r\nTimer Debug Test\r\n");
+
+    /* Test 1: Before initialization */
+    xil_printf("TEST 1: %d\r\n", 12345);
+
+    if (timer_interrupt_init() != XST_SUCCESS) {
+        xil_printf("Initialization FAILED\r\n");
+        return XST_FAILURE;
+    }
+
+    /* Test 2: After initialization */
+    xil_printf("TEST 2: %d\r\n", 12345);
+
+    /* Test 3: With CPU interrupts disabled */
+    microblaze_disable_interrupts();
+
+    xil_printf("TEST 3: %d\r\n", 12345);
+
+    microblaze_enable_interrupts();
+
+    /* Test 4: Before starting timer */
+    xil_printf("TEST 4: %d\r\n", 12345);
+
+    XTmrCtr_Start(&Timer, TIMER_COUNTER);
+
+    /* Test 5: After starting timer */
+    xil_printf("TEST 5: %d\r\n", 12345);
+
+    while (1) {
+
+        current_ticks = timer_ticks;
+
+        if (current_ticks != last_ticks) {
+
+            last_ticks = current_ticks;
+
+            /* Test 6: After timer interrupt */
+            xil_printf("TEST 6: %d\r\n", 12345);
+
+            xil_printf("Timer ticks: %d\r\n",
+                       (int)current_ticks);
+        }
+    }
+
+    return XST_SUCCESS;
+}
+
+
+

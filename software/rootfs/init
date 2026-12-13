@@ -1,0 +1,50 @@
+#!/bin/sh
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+
+echo
+echo "========================================"
+echo "    Nexys 3 Embedded Linux Platform "
+echo "========================================"
+echo
+echo " Linux booted successfully on microblaze "
+echo
+
+uname -a 
+
+echo
+echo "Memory information:"
+cat /proc/meminfo
+
+
+echo
+echo "Starting Linux shell..."
+echo
+
+export TERM=vt100
+export PS1='root@Nexys3:\w# '
+
+
+while true; do
+    echo "Testing terminal configuration..."
+
+    /bin/busybox stty sane
+    echo "stty exit status: $?"
+
+    echo "Testing setsid..."
+
+    /bin/busybox setsid /bin/true
+    echo "setsid exit status: $?"
+
+    echo "Starting interactive shell..."
+
+    /bin/sh -i
+
+    echo "Shell terminated with status: $?"
+
+    sleep 5
+done

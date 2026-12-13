@@ -1,0 +1,218 @@
+
+ PARAMETER VERSION = 2.1.0
+
+
+ PORT CLK = CLK, DIR = I, SIGIS = CLK, CLK_FREQ = 100000000
+ PORT RESET = net_RESET, DIR = I, SIGIS = RST
+ PORT axi_uartlite_0_RX_pin = axi_uartlite_0_RX, DIR = I
+ PORT axi_uartlite_0_TX_pin = axi_uartlite_0_TX, DIR = O
+ PORT RAM_ADDR = RAM_ADDR, DIR = O, VEC = [8:30]
+ PORT RAM_DQ = axi_emc_0_Mem_DQ, DIR = IO, VEC = [15:0]
+ PORT RAM_CE_N = axi_emc_0_Mem_CEN, DIR = O
+ PORT RAM_OE_N = axi_emc_0_Mem_OEN, DIR = O
+ PORT RAM_WE_N = axi_emc_0_Mem_WEN, DIR = O
+ PORT RAM_BEN = axi_emc_0_Mem_BEN, DIR = O, VEC = [1:0]
+ PORT RAM_CLK = net_gnd, DIR = O
+ PORT RAM_ADV_N = net_gnd, DIR = O
+ PORT RAM_CRE = net_gnd, DIR = O
+ PORT PCM_CE_N = net_vcc, DIR = O
+ PORT PCM_RST_N = net_vcc, DIR = O
+
+
+BEGIN clock_generator
+ PARAMETER INSTANCE = clock_generator_0
+ PARAMETER HW_VER = 4.03.a
+ PARAMETER C_CLKIN_FREQ = 100000000
+ PARAMETER C_CLKOUT0_FREQ = 50000000
+ PORT CLKIN = CLK
+ PORT LOCKED = clock_generator_0_LOCKED_0
+ PORT CLKOUT0 = clock_generator_0_CLKOUT0
+ PORT RST = net_RESET
+END
+
+BEGIN proc_sys_reset
+ PARAMETER INSTANCE = reset_0
+ PARAMETER HW_VER = 3.00.a
+ PORT Dcm_locked = clock_generator_0_LOCKED_0
+ PORT INTERCONNECT_ARESETN = microblaze_0_axi_mem_INTERCONNECT_ARESETN
+ PORT BUS_STRUCT_RESET = microblaze_0_dlmb_SYS_RST
+ PORT MB_Reset = microblaze_0_MB_Reset
+ PORT Slowest_sync_clk = clock_generator_0_CLKOUT0
+ PORT Ext_Reset_In = net_RESET
+ PORT MB_Debug_Sys_Rst = microblaze_0_debug_module_Debug_SYS_Rst
+END
+
+BEGIN microblaze
+ PARAMETER INSTANCE = microblaze_0
+ PARAMETER HW_VER = 8.50.c
+ PARAMETER C_USE_ICACHE = 1
+ PARAMETER C_CACHE_BYTE_SIZE = 4096
+ PARAMETER C_USE_DCACHE = 1
+ PARAMETER C_DCACHE_BYTE_SIZE = 4096
+ PARAMETER C_USE_MMU = 3
+ PARAMETER C_MMU_ZONES = 2
+ PARAMETER C_DEBUG_ENABLED = 1
+ PARAMETER C_INTERCONNECT = 2
+ PARAMETER C_STREAM_INTERCONNECT = 1
+ PARAMETER C_M_AXI_I_BUS_EXCEPTION = 1
+ PARAMETER C_M_AXI_D_BUS_EXCEPTION = 1
+ PARAMETER C_ILL_OPCODE_EXCEPTION = 1
+ PARAMETER C_OPCODE_0x0_ILLEGAL = 1
+ PARAMETER C_UNALIGNED_EXCEPTIONS = 1
+ PARAMETER C_USE_BARREL = 1
+ PARAMETER C_USE_DIV = 1
+ PARAMETER C_ICACHE_BASEADDR = 0xa1000000
+ PARAMETER C_ICACHE_HIGHADDR = 0xa1ffffff
+ PARAMETER C_DCACHE_BASEADDR = 0xa1000000
+ PARAMETER C_DCACHE_HIGHADDR = 0xa1ffffff
+ PARAMETER C_ICACHE_ALWAYS_USED = 0
+ PARAMETER C_DCACHE_ALWAYS_USED = 0
+ BUS_INTERFACE M_AXI_DP = microblaze_0_axi_mem
+ BUS_INTERFACE M_AXI_DC = microblaze_0_axi_mem
+ BUS_INTERFACE M_AXI_IC = microblaze_0_axi_mem
+ BUS_INTERFACE DEBUG = microblaze_0_debug_module_MBDEBUG_0
+ BUS_INTERFACE M_AXI_IP = microblaze_0_axi_mem
+ BUS_INTERFACE INTERRUPT = axi_intc_0_INTERRUPT
+ BUS_INTERFACE DLMB = microblaze_0_dlmb
+ BUS_INTERFACE ILMB = microblaze_0_ilmb
+ PORT MB_Reset = microblaze_0_MB_Reset
+ PORT CLK = clock_generator_0_CLKOUT0
+END
+
+BEGIN axi_interconnect
+ PARAMETER INSTANCE = microblaze_0_axi_mem
+ PARAMETER HW_VER = 1.06.a
+ PORT INTERCONNECT_ARESETN = microblaze_0_axi_mem_INTERCONNECT_ARESETN
+ PORT INTERCONNECT_ACLK = clock_generator_0_CLKOUT0
+END
+
+BEGIN lmb_v10
+ PARAMETER INSTANCE = microblaze_0_dlmb
+ PARAMETER HW_VER = 2.00.b
+ PORT SYS_RST = microblaze_0_dlmb_SYS_RST
+ PORT LMB_Clk = clock_generator_0_CLKOUT0
+END
+
+BEGIN lmb_bram_if_cntlr
+ PARAMETER INSTANCE = microblaze_0_d_bram_cntlr
+ PARAMETER HW_VER = 3.10.c
+ PARAMETER C_BASEADDR = 0x00000000
+ PARAMETER C_HIGHADDR = 0x00003fff
+ BUS_INTERFACE SLMB = microblaze_0_dlmb
+ BUS_INTERFACE BRAM_PORT = microblaze_0_d_bram_cntlr_BRAM_PORT
+END
+
+BEGIN bram_block
+ PARAMETER INSTANCE = microblaze_0_bram_block
+ PARAMETER HW_VER = 1.00.a
+ BUS_INTERFACE PORTB = microblaze_0_d_bram_cntlr_BRAM_PORT
+ BUS_INTERFACE PORTA = microblaze_0_i_bram_cntlr_BRAM_PORT
+END
+
+BEGIN lmb_v10
+ PARAMETER INSTANCE = microblaze_0_ilmb
+ PARAMETER HW_VER = 2.00.b
+ PORT SYS_RST = microblaze_0_dlmb_SYS_RST
+ PORT LMB_Clk = clock_generator_0_CLKOUT0
+END
+
+BEGIN lmb_bram_if_cntlr
+ PARAMETER INSTANCE = microblaze_0_i_bram_cntlr
+ PARAMETER HW_VER = 3.10.c
+ PARAMETER C_BASEADDR = 0x00000000
+ PARAMETER C_HIGHADDR = 0x00003fff
+ BUS_INTERFACE SLMB = microblaze_0_ilmb
+ BUS_INTERFACE BRAM_PORT = microblaze_0_i_bram_cntlr_BRAM_PORT
+END
+
+BEGIN mdm
+ PARAMETER INSTANCE = microblaze_0_debug_module
+ PARAMETER HW_VER = 2.10.a
+ PARAMETER C_INTERCONNECT = 2
+ PARAMETER C_BASEADDR = 0x41400000
+ PARAMETER C_HIGHADDR = 0x4140ffff
+ PARAMETER C_INTERCONNECT_S_AXI_MASTERS = microblaze_0.M_AXI_DP & microblaze_0.M_AXI_IP & microblaze_0.M_AXI_DC & microblaze_0.M_AXI_IC
+ BUS_INTERFACE S_AXI = microblaze_0_axi_mem
+ BUS_INTERFACE MBDEBUG_0 = microblaze_0_debug_module_MBDEBUG_0
+ PORT Debug_SYS_Rst = microblaze_0_debug_module_Debug_SYS_Rst
+ PORT S_AXI_ACLK = clock_generator_0_CLKOUT0
+END
+
+BEGIN axi_emc
+ PARAMETER INSTANCE = axi_emc_0
+ PARAMETER HW_VER = 1.03.b
+ PARAMETER C_MAX_MEM_WIDTH = 16
+ PARAMETER C_MEM0_WIDTH = 16
+ PARAMETER C_INCLUDE_DATAWIDTH_MATCHING_0 = 1
+ PARAMETER C_MEM0_TYPE = 1
+ PARAMETER C_INTERCONNECT_S_AXI_MEM_MASTERS = microblaze_0.M_AXI_IP & microblaze_0.M_AXI_DC & microblaze_0.M_AXI_IC & microblaze_0.M_AXI_DP
+ PARAMETER C_S_AXI_MEM0_BASEADDR = 0xa1000000
+ PARAMETER C_S_AXI_MEM0_HIGHADDR = 0xa1ffffff
+ PARAMETER C_TCEDV_PS_MEM_0 = 100000
+ PARAMETER C_TAVDV_PS_MEM_0 = 100000
+ PARAMETER C_THZCE_PS_MEM_0 = 20000
+ PARAMETER C_THZOE_PS_MEM_0 = 20000
+ PARAMETER C_TWC_PS_MEM_0 = 100000
+ PARAMETER C_TWP_PS_MEM_0 = 100000
+ PARAMETER C_TLZWE_PS_MEM_0 = 35000
+ PARAMETER C_S_AXI_MEM_ID_WIDTH = 2
+ BUS_INTERFACE S_AXI_MEM = microblaze_0_axi_mem
+ PORT S_AXI_ACLK = clock_generator_0_CLKOUT0
+ PORT RdClk = clock_generator_0_CLKOUT0
+ PORT Mem_A = axi_emc_0_Mem_A
+ PORT Mem_DQ = axi_emc_0_Mem_DQ
+ PORT Mem_CEN = axi_emc_0_Mem_CEN
+ PORT Mem_OEN = axi_emc_0_Mem_OEN
+ PORT Mem_WEN = axi_emc_0_Mem_WEN
+ PORT Mem_BEN = axi_emc_0_Mem_BEN
+END
+
+BEGIN axi_uartlite
+ PARAMETER INSTANCE = axi_uartlite_0
+ PARAMETER HW_VER = 1.02.a
+ PARAMETER C_BAUDRATE = 115200
+ PARAMETER C_BASEADDR = 0x40600000
+ PARAMETER C_HIGHADDR = 0x4060ffff
+ PARAMETER C_INTERCONNECT_S_AXI_MASTERS = microblaze_0.M_AXI_DP & microblaze_0.M_AXI_IP & microblaze_0.M_AXI_DC & microblaze_0.M_AXI_IC
+ BUS_INTERFACE S_AXI = microblaze_0_axi_mem
+ PORT S_AXI_ACLK = clock_generator_0_CLKOUT0
+ PORT RX = axi_uartlite_0_RX
+ PORT TX = axi_uartlite_0_TX
+ PORT Interrupt = axi_uartlite_0_Interrupt
+END
+
+BEGIN axi_intc
+ PARAMETER INSTANCE = axi_intc_0
+ PARAMETER HW_VER = 1.04.a
+ PARAMETER C_BASEADDR = 0x41200000
+ PARAMETER C_HIGHADDR = 0x4120ffff
+ PARAMETER C_HAS_FAST = 0
+ PARAMETER C_MB_CLK_NOT_CONNECTED = 1
+ PARAMETER C_INTERCONNECT_S_AXI_MASTERS = microblaze_0.M_AXI_DP & microblaze_0.M_AXI_IP & microblaze_0.M_AXI_DC & microblaze_0.M_AXI_IC
+ BUS_INTERFACE S_AXI = microblaze_0_axi_mem
+ BUS_INTERFACE INTERRUPT = axi_intc_0_INTERRUPT
+ PORT S_AXI_ACLK = clock_generator_0_CLKOUT0
+ PORT Intr = axi_uartlite_0_Interrupt & axi_timer_0_Interrupt
+END
+
+BEGIN axi_timer
+ PARAMETER INSTANCE = axi_timer_0
+ PARAMETER HW_VER = 1.03.a
+ PARAMETER C_BASEADDR = 0x41c00000
+ PARAMETER C_HIGHADDR = 0x41c0ffff
+ PARAMETER C_INTERCONNECT_S_AXI_MASTERS = microblaze_0.M_AXI_DP & microblaze_0.M_AXI_IP & microblaze_0.M_AXI_DC & microblaze_0.M_AXI_IC
+ BUS_INTERFACE S_AXI = microblaze_0_axi_mem
+ PORT S_AXI_ACLK = clock_generator_0_CLKOUT0
+ PORT Interrupt = axi_timer_0_Interrupt
+END
+
+BEGIN util_bus_split
+ PARAMETER INSTANCE = util_bus_split_0
+ PARAMETER HW_VER = 1.00.a
+ PARAMETER C_SIZE_IN = 32
+ PARAMETER C_LEFT_POS = 8
+ PARAMETER C_SPLIT = 31
+ PORT Out1 = RAM_ADDR
+ PORT Sig = axi_emc_0_Mem_A
+END
+
